@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Feliz Año 2027 desde Cali</title>
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#04050c;overflow:hidden;color:#f4ead2}
+body{display:flex;justify-content:center;font-family:system-ui,"Segoe UI",Roboto,sans-serif}
+#app{--w:min(100vw,58vh);--w:min(100vw,58dvh);width:var(--w);height:100vh;height:100dvh;display:flex;flex-direction:column}
+#escena{position:relative;width:100%;aspect-ratio:1000/1150;flex:none}
+canvas{width:100%;height:100%;display:block;cursor:pointer;touch-action:manipulation}
+#panel{flex:1;min-height:0;margin:8px 3.5% 0;background:#151824;border:1px solid #2a2f42;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;
+  font:calc(var(--w)*.032)/1.65 ui-monospace,Consolas,Menlo,monospace}
+#cab{display:flex;align-items:center;gap:6px;padding:7px 12px;background:#20243380;color:#aab0c4;border-bottom:1px solid #2a2f42}
+#cab i{width:10px;height:10px;border-radius:50%}#cab span{flex:1;text-align:center;margin-right:42px}
+#ver{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-start;padding:6px 0}
+#ver div{white-space:pre;padding-right:10px}
+#ver u{display:inline-block;width:3em;padding-right:1em;text-align:right;text-decoration:none;color:#5c6480}
+.k{color:#ff8fa8}.s{color:#b9e18a}.n{color:#f6b26b}.f{color:#8fc7ff}.c{color:#8bd49c}
+nav{display:flex;gap:10px;padding:10px 3.5% calc(10px + env(safe-area-inset-bottom))}
+button{flex:1;min-height:44px;border:1px solid #8a6d35;border-radius:99px;background:#151824;color:#f4ead2;font:600 15px system-ui,sans-serif;cursor:pointer}
+button:hover{background:#242a3d}button:focus-visible{outline:2px solid #ffd98a;outline-offset:2px}
+</style>
+</head>
+<body>
+<main id="app">
+  <div id="escena"><canvas id="c" role="img" aria-label="Cali de noche con Cristo Rey, el cerro de las Tres Cruces, un gato junto al río y pólvora que forma el mensaje Feliz Año 2027, Ing. Gabriel Rojas"></canvas></div>
+  <section id="panel" aria-hidden="true"><div id="cab"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>cali_2027.py</span></div><div id="ver"></div></section>
+  <nav><button id="son" aria-pressed="false">Activar sonido</button><button id="otra">Repetir</button></nav>
+</main>
+<script>
+/* ============ CAMBIA AQUÍ LOS TEXTOS ============ */
+const SALUDO = "Feliz Año";
+const FIRMA  = "Ing. Gabriel Rojas";
+const LETRERO = "CALI";
+const CODIGO = `from cali import Cielo, Ciudad, Rio
+from cali import cristo_rey, tres_cruces
+from polvora import volador, estallar
+
+cali = Ciudad("Santiago de Cali", "Valle")
+cerros = [cristo_rey, tres_cruces]
+rio = Rio("Cali")
+cielo = Cielo(estrellas=320)
+
+ORO = "#ffd98a"
+CENTRO = (500, 290)
+
+def celebrar(t):
+    cali.encender_luces()
+    for cerro in cerros:
+        cerro.iluminar(t)
+
+    if t < 2.6:
+        volador(t, CENTRO)
+    else:
+        estallar(CENTRO, color=ORO)
+        cielo.chispas(viento=0.2)
+
+    if t > 5:
+        for color in ["amarillo", "azul", "rojo"]:
+            volador(t, cielo.lugar(), color)
+
+    if t > 9:
+        cielo.escribir(2027)
+
+    rio.reflejar(cielo)
+
+while cali.despierta():
+    celebrar(cali.hora())
+
+# Feliz Año 2027
+# Ing. Gabriel Rojas`.split("\n");
+const DURA = 23;                    // segundos antes de repetir
+
+/* ============ BASE ============ */
+const W = 1000, H = 1150, RIO = 992, ORILLA = 1092;
+const $ = i => document.getElementById(i), cv = $("c"), ctx = cv.getContext("2d");
+const lienzo = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+const lim = (v, a, b) => Math.min(b, Math.max(a, v)), suave = x => (x = lim(x, 0, 1), x*x*(3-2*x));
+let sem = 11; const az = (a = 1, b) => { sem = (sem*1664525+1013904223) >>> 0; const r = sem/4294967296; return b === undefined ? r*a : a+(b-a)*r; };
+const R = (a, b) => a+(b-a)*Math.random();
+const svg = d => { const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", d); return p; };
+let k = 1, tope = 1100, fondo, luces, frente, chispas, brillo, g;     // capas
+
+/* ============ LA CIUDAD, EN PUNTOS DE LUZ ============ */
+const titilan = [];
+function punto(x, y, c, r = 1.3, a = 1) { g.globalAlpha = a; g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function traza(d, c, paso = 4, r = 1.3, a = .9, temblor = .7) {
+  const p = svg(d), L = p.getTotalLength();
+  for (let s = 0; s <= L; s += paso) { const q = p.getPointAtLength(s); punto(q.x+az(-temblor, temblor), q.y+az(-temblor, temblor), c, r*az(.7, 1.25), a*az(.55, 1)); }
+}
+function tapar(d, c) { g.globalAlpha = 1; g.fillStyle = c; g.fill(new Path2D(d)); }
+function regar(d, caja, n, c, r, a, prob = () => 1) {
+  const p = new Path2D(d); g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+  const ok = []; for (let i = 0; i < n; i++) { const x = az(caja[0], caja[2]), y = az(caja[1], caja[3]); if (az() < prob(x, y) && g.isPointInPath(p, x, y)) ok.push([x, y]); }
+  g.restore(); ok.forEach(([x, y]) => punto(x, y, Array.isArray(c) ? c[az(c.length)|0] : c, r*az(.6, 1.3), a*az(.35, 1)));
+}
+const en = (x, y, e, fn) => { g.save(); g.translate(x, y); g.scale(e, e); fn(); g.restore(); };
+
+const CERRO_I = "M-10 1000 L-10 860 C60 820 120 760 180 722 C205 704 295 704 322 724 C400 780 470 850 600 900 L640 1000 Z";
+const CERRO_D = "M380 1000 C450 900 540 830 610 760 C650 716 690 690 728 686 L830 686 C870 694 910 740 1010 790 L1010 1000 Z";
+
+function cristo() {          // brazos abiertos sobre su pedestal
+  const cuerpo = "M-21 0 C-24 -38 -21 -70 -17 -92 L-60 -80 L-70 -97 L-84 -99 C-90 -101 -89 -107 -82 -108 L-20 -124 C-11 -127 -8 -130 -7 -134 C-13 -146 -9 -160 0 -160 C9 -160 13 -146 7 -134 C8 -130 11 -127 20 -124 L82 -108 C89 -107 90 -101 84 -99 L70 -97 L60 -80 L17 -92 C21 -70 24 -38 21 0 Z";
+  const base = "M-30 38 L-24 4 L24 4 L30 38 Z M-42 52 L-38 38 L38 38 L42 52 Z";
+  tapar(base, "#0a0d18"); traza(base, "#ffcf8a", 3.2, 1.1, .8, .4);
+  tapar(cuerpo, "#2b2a30"); 
+  regar(cuerpo, [-92, -162, 92, 2], 5200, ["#fff6e0", "#ffe6b8", "#e9eefc"], .85, .6);
+  traza(cuerpo, "#fffaf0", 2.3, 1.05, 1, .3);
+  ["M-9 -2 C-12 -45 -9 -80 -13 -112", "M2 -2 C0 -50 5 -80 -2 -118", "M12 -2 C14 -45 9 -80 14 -112", "M-17 -92 C-6 -84 8 -86 17 -92", "M-62 -98 L-20 -108", "M62 -98 L20 -108"].forEach(d => traza(d, "#c9b48a", 3, .8, .8, .3));
+}
+function cruz(x, y, h) {     // una de las tres cruces, iluminada desde abajo
+  const a = h*.055, b = h*.30, t = h*.68;
+  const d = `M${x-a} ${y} L${x-a} ${y-t+a} L${x-b} ${y-t+a} L${x-b} ${y-t-a} L${x-a} ${y-t-a} L${x-a} ${y-h} L${x+a} ${y-h} L${x+a} ${y-t-a} L${x+b} ${y-t-a} L${x+b} ${y-t+a} L${x+a} ${y-t+a} L${x+a} ${y} Z`;
+  tapar(d, "#33363f"); regar(d, [x-b, y-h, x+b, y], 1500, ["#fff", "#e4eeff"], .85, .65); traza(d, "#ffffff", 2.6, 1.05, 1, .3);
+}
+function edificio(x, w, h, c) {
+  const y = RIO, d = `M${x} ${y} L${x} ${y-h} L${x+w} ${y-h} L${x+w} ${y} Z`;
+  tapar(d, "#070a14"); traza(`M${x} ${y} L${x} ${y-h} L${x+w} ${y-h} L${x+w} ${y}`, c, 4, .9, .75, .3);
+  for (let v = y-h+9; v < y-6; v += 9) for (let u = x+6; u < x+w-3; u += 7) if (az() < .5) punto(u, v, az() < .8 ? "#ffd28a" : "#bfe0ff", 1.15, az(.35, .95));
+}
+function palma(x, y, h) {
+  traza(`M${x} ${y} C${x+4} ${y-h*.4} ${x-3} ${y-h*.7} ${x+3} ${y-h}`, "#ffd98a", 3, 1.2, .95, .8);
+  for (const [a, b] of [[-46, 14], [-40, -12], [-22, -30], [4, -36], [26, -28], [44, -8], [46, 16]]) {
+    traza(`M${x+3} ${y-h} Q${x+3+a*.6} ${y-h+b-16} ${x+3+a} ${y-h+b+8}`, "#7fe0a0", 3, 1.05, .9, .8);
+  }
+}
+const GATO = [300, 1118, 1.12];
+function gato() {            // gatico original: de espaldas, viendo la pólvora
+  const cuerpo = "M-58 0 C-76 -34 -58 -84 -34 -108 C-26 -116 -24 -122 -26 -130 C-44 -142 -48 -168 -42 -184 L-46 -216 L-22 -200 C-8 -205 8 -205 22 -200 L46 -216 L42 -184 C48 -168 44 -142 26 -130 C24 -122 26 -116 34 -108 C58 -84 76 -34 58 0 C30 8 -30 8 -58 0 Z";
+  tapar(cuerpo, "#0b0a12"); regar(cuerpo, [-76, -216, 76, 8], 1500, ["#ffb45e", "#ff8f4a", "#ffd98a"], .95, .5);
+  traza(cuerpo, "#ffc577", 2.6, 1.35, 1, .5);
+  ["M-20 -96 C-8 -90 8 -90 20 -96", "M-28 -72 C-10 -64 10 -64 28 -72", "M-34 -46 C-12 -37 12 -37 34 -46", "M-14 -190 L-12 -174", "M0 -193 L0 -174", "M14 -190 L12 -174"].forEach(d => traza(d, "#ff8f4a", 2.6, 1.2, .95, .4));
+  const gorro = "M-17 -203 L4 -262 L20 -203 C8 -198 -6 -198 -17 -203 Z";
+  tapar(gorro, "#10131f"); traza(gorro, "#ff5d6c", 2.4, 1.3, 1, .3); traza("M-11 -219 L14 -222 M-5 -236 L10 -239", "#7fe0a0", 2.4, 1.2, 1, .2);
+  for (let i = 0; i < 26; i++) punto(4+az(-7, 7), -264+az(-7, 7), "#fff2c4", 1.4, 1);
+}
+function construir() {
+  const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2.5);
+  k = Math.min(tope, Math.max(300, r.width*d))/W; const w = Math.round(W*k), h = Math.round(H*k);
+  cv.width = w; cv.height = h; fondo = lienzo(w, h); luces = lienzo(w, h); frente = lienzo(w, h); chispas = lienzo(w, h); brillo = lienzo(w >> 3, h >> 3);
+  sem = 11; titilan.length = 0;
+  // cielo
+  g = fondo.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+  const cielo = g.createLinearGradient(0, 0, 0, H); cielo.addColorStop(0, "#04050c"); cielo.addColorStop(.6, "#0a1022"); cielo.addColorStop(.82, "#1a1b30"); cielo.addColorStop(1, "#04050c");
+  g.fillStyle = cielo; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 320; i++) punto(az(W), az(720), "#dfe8ff", az(.5, 1.3), az(.15, .75));
+  // ciudad
+  g = luces.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+  const lejos = "M-10 1000 L-10 770 C70 720 130 745 210 690 C300 640 350 690 430 650 C500 615 560 668 640 640 C740 600 800 650 880 630 C940 615 980 650 1010 640 L1010 1000 Z";
+  tapar(lejos, "#070b18"); traza(lejos.slice(0, lejos.indexOf(" L1010")), "#4a6190", 5, 1, .55, 1);
+  const barrio = y0 => (x, y) => lim((y-y0)/210, 0, 1)**2;
+  for (const [d, caja, y0] of [[CERRO_D, [380, 680, 1010, 1000], 720], [CERRO_I, [-10, 700, 640, 1000], 745]]) {
+    tapar(d, "#060a13"); traza(d.replace(/ L\S+ 1000 Z| L1010 1000 Z/, ""), "#5f86b8", 3.6, 1.05, .8, .9);
+    regar(d, caja, 1500, "#41699a", .9, .5);
+    regar(d, caja, 3600, ["#ffc67a", "#ffb060", "#ffe2ac", "#ffffff"], 1.25, .95, barrio(y0));
+  }
+  traza("M330 960 C250 930 180 900 230 868 C290 838 350 846 330 808 C305 776 225 790 236 752 C240 740 246 734 250 728", "#ffd98a", 7, 1.5, 1, .3);
+  traza("M640 960 C700 930 860 900 820 860 C780 826 700 836 716 790 C730 756 800 762 790 726 C788 712 780 700 778 690", "#ffd98a", 8, 1.4, .9, .3);
+  // halos detrás de los monumentos
+  for (const [x, y, rr, c] of [[250, 580, 170, "255,214,140"], [778, 610, 170, "170,205,255"]]) {
+    const q = g.createRadialGradient(x, y, 0, x, y, rr); q.addColorStop(0, `rgba(${c},.34)`); q.addColorStop(1, `rgba(${c},0)`); g.globalAlpha = 1; g.fillStyle = q; g.fillRect(x-rr, y-rr, rr*2, rr*2);
+  }
+  en(250, 668, 1.06, cristo);
+  cruz(716, 690, 112); cruz(840, 690, 112); cruz(778, 688, 150);
+  // edificios
+  const col = ["#5fa8ff", "#7f9cff", "#ffcf8a", "#64d6d0"];
+  for (let x = -14; x < W; ) { const w2 = az(30, 62), centro = 1-Math.abs(x-540)/620; edificio(x, w2, az(28, 60)+centro*az(20, 75), col[az(4)|0]); x += w2+az(1, 7); }
+  edificio(520, 46, 208, "#ffcf8a"); traza("M543 784 L543 742", "#ff6b6b", 3, 1.3, 1, .2);
+  // río y orilla
+  g.globalAlpha = 1; g.fillStyle = "#050812"; g.fillRect(0, RIO, W, H-RIO);
+  traza(`M0 ${RIO} L${W} ${RIO}`, "#ffd98a", 6, 1.3, .9, .5);
+  for (let i = 0; i < 1500; i++) { const y = az(RIO+4, ORILLA), x = az(W); punto(x, y, ["#ffc67a", "#5fa8ff", "#ffe2ac", "#64d6d0"][az(4)|0], az(.6, 1.3), az(.08, .5)); }
+  g = frente.getContext("2d"); g.setTransform(k, 0, 0, k, 0, 0);
+  const paseo = `M0 ${ORILLA+4} C250 ${ORILLA-10} 700 ${ORILLA-6} 1000 ${ORILLA+4} L1000 ${H} L0 ${H} Z`;
+  tapar(paseo, "#05070e"); traza(paseo.split(" L1000")[0], "#ffd98a", 5, 1.4, .95, .5);
+  regar(paseo, [0, ORILLA-8, W, H], 900, ["#7a6a4c", "#4a5a80"], 1, .55);
+  palma(70, 1100, 170); palma(128, 1106, 120); palma(955, 1100, 185); palma(900, 1108, 120);
+  // letrero
+  const L = lienzo(400, 130), l = L.getContext("2d", {willReadFrequently: true}); l.font = "900 112px Arial,Helvetica,Roboto,sans-serif"; l.textAlign = "center"; l.fillStyle = "#fff";
+  l.fillText(LETRERO, 200, 106, 390); const px = l.getImageData(0, 0, 400, 130).data, lleno = (x, y) => px[(y*400+x)*4+3] > 128;
+  g.globalAlpha = 1; g.drawImage((l.globalCompositeOperation = "source-in", l.fillStyle = "#1a0d16", l.fillRect(0, 0, 400, 130), L), 500, 1003);
+  const tono = ["#ff5d6c", "#ffd257", "#7fe0a0", "#5fa8ff"];
+  for (let y = 2; y < 128; y += 3) for (let x = 2; x < 398; x += 3) if (lleno(x, y)) {
+    const borde = !lleno(x-3, y) || !lleno(x+3, y) || !lleno(x, y-3) || !lleno(x, Math.min(129, y+3));
+    if (borde || az() < .32) punto(500+x+az(-.5, .5), 1003+y+az(-.5, .5), borde ? "#fff2cf" : tono[lim((x-42)/80|0, 0, 3)], borde ? 1.5 : 1.7, borde ? 1 : .85);
+  }
+  en(...GATO, gato);
+  // luces que titilan
+  for (let i = 0; i < 170; i++) titilan.push([az(W), az(850, 1000), az(6.28), az(1.5, 4)]);
+  mensaje();
+}
+function cola(t) {
+  const [x, y, e] = GATO, m = Math.sin(t*1.7)*16, q = Math.sin(t*1.7+.9)*20;
+  ctx.fillStyle = "#ffc577";
+  for (let i = 0; i <= 44; i++) { const s = i/44, u = 1-s;
+    const px = u*u*u*48 + 3*u*u*s*112 + 3*u*s*s*(128+m) + s*s*s*(96+q), py = u*u*u*-8 + 3*u*u*s*4 + 3*u*s*s*-52 + s*s*s*-88;
+    for (const o of [-5*(1-s*.4), 0, 5*(1-s*.4)]) { ctx.globalAlpha = (o ? .95 : .4)*(.35+.65*suave(t/2.4)); ctx.fillRect(x+px*e+o*.9-1.2, y+py*e+o*.5-1.2, 2.5, 2.5); } }
+  ctx.globalAlpha = 1;
+}
+
+/* ============ 2027 Y SALUDO EN CHISPAS ============ */
+let letras = [];
+function mensaje() {
+  letras = []; const DIG = {"2": "M8 38 C8 -6 84 -6 84 40 C84 76 14 100 8 140 L88 140", "0": "M46 0 C-6 0 -6 140 46 140 C98 140 98 0 46 0 Z", "7": "M4 2 L88 2 C62 44 44 92 38 140"};
+  [..."2027"].forEach((c, i) => { const p = svg(DIG[c]), L = p.getTotalLength(), n = Math.round(L*1.5);
+    for (let j = 0; j < n; j++) { const q = p.getPointAtLength(L*j/n), a = az(6.28), r = az()*7; agregar(208+i*158+q.x*1.18+Math.cos(a)*r, 236+q.y*1.18+Math.sin(a)*r, 0, az(1.5, 3.2)); } });
+  const C = lienzo(800, 140), h = C.getContext("2d", {willReadFrequently: true}); h.font = 'italic bold 96px Georgia,"Noto Serif",serif'; h.textAlign = "center"; h.fillStyle = "#fff"; h.fillText(SALUDO, 400, 100, 780);
+  const d = h.getImageData(0, 0, 800, 140).data;
+  for (let y = 0; y < 140; y += 3) for (let x = 0; x < 800; x += 3) if (d[(y*800+x)*4+3] > 120 && az() < .95) agregar(100+x+az(-.6, .6), 82+y+az(-.6, .6), .7, az(2.2, 3.1), 1);
+}
+function agregar(x, y, ret, s, firme = 0) {
+  const a = az(6.28), r = az(150, 420);
+  letras.push({firme, x, y, x0: 500+Math.cos(a)*r, y0: 300+Math.sin(a)*r*.75, d: ret+az(.9), s, f: az(6.28), v: az(3, 9), c: ["#fff6dc", "#ffe3a1", "#ffd06e", "#ffffff"][az(4)|0], cx: az(-40, 40), cy: az(60, 210)});
+}
+const T0 = 9.2, T1 = 19.6;
+function pintarMensaje(t) {
+  if (t < T0) return;
+  const cae = lim((t-T1)/2, 0, 1);
+  for (const p of letras) {
+    const q = suave((t-T0-p.d)/1.5); if (q <= 0) continue;
+    const e = 1-(1-q)*(1-q), x = p.x0+(p.x-p.x0)*e+p.cx*cae, y = p.y0+(p.y-p.y0)*e+p.cy*cae*cae;
+    ctx.globalAlpha = q*(p.firme ? .85+.15*Math.sin(t*p.v+p.f) : .62+.38*Math.sin(t*p.v+p.f))*(1-cae); ctx.fillStyle = p.c; const s = p.s*(1-cae*.5); ctx.fillRect(x-s/2, y-s/2, s, s);
+  }
+  const a = (t-T0-2.2); if (a > 0 && cae < 1) {
+    ctx.save(); ctx.font = 'italic 56px Georgia,"Noto Serif",serif'; ctx.textBaseline = "alphabetic"; ctx.textAlign = "left"; ctx.shadowColor = "#ff9d3c"; ctx.shadowBlur = 18*k; ctx.fillStyle = "#fff3d2";
+    const x0 = 500-ctx.measureText(FIRMA).width/2;
+    [...FIRMA].forEach((c, i) => { const v = lim(a*14-i, 0, 1); if (v > 0) { ctx.globalAlpha = v*(1-cae); ctx.fillText(c, x0+ctx.measureText(FIRMA.slice(0, i)).width, 482); } });
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ============ PÓLVORA ============ */
+let P = [], V = [], destello = 0;
+const ORO = ["#ffe9b0", "#ffd06e", "#ffb347"], TONOS = {amarillo: ["#ffe14d", "#fff2a0"], azul: ["#4d8dff", "#a8c8ff"], rojo: ["#ff4d5e", "#ffa3a8"], verde: ["#45e08a", "#b6ffd2"], lila: ["#c07bff", "#e6c8ff"], oro: ORO};
+const uno = a => a[Math.random()*a.length|0];
+function chispa(x, y, a, v, c, vida, o = {}) { if (P.length < 2600) P.push({x, y, vx: Math.cos(a)*v, vy: Math.sin(a)*v, c, l: vida, m: vida, s: 2.4, r: .965, g: .035, ...o}); }
+function estallar(x, y, tipo, tono) {
+  const n = {grande: 260, normal: 130, mini: 26, sauce: 200}[tipo];
+  for (let i = 0; i < n; i++) {
+    const a = i/n*6.283+R(-.03, .03);
+    if (tipo === "grande") chispa(x, y, a, R(9.6, 11), uno(ORO), R(80, 125));
+    if (tipo === "grande" && i < 200) chispa(x, y, i/200*6.283, R(.8, 6.2), Object.values(TONOS)[Math.min(4, (i/40)|0)][i%5 ? 0 : 1], R(80, 120), {s: 3.4});
+    if (tipo === "normal") chispa(x, y, R(0, 6.283), 5.6*Math.sqrt(Math.random())+.6, uno(TONOS[tono] || ORO), R(50, 95));
+    if (tipo === "mini") chispa(x, y, R(0, 6.283), R(.6, 3), "#fff8e4", R(20, 45), {s: 2});
+    if (tipo === "sauce") chispa(x, y, a, R(3, 9.5), uno(ORO), R(120, 190), {g: .045, r: .962, s: 2.2});
+  }
+  destello = Math.max(destello, {grande: 1, normal: .45, mini: .08, sauce: .7}[tipo]); trueno(tipo, x);
+}
+function volador(x, y, tipo, tono, x0 = x+R(-60, 60), seg = 1.5) { V.push({x0, y0: 960, x, y, t: 0, d: seg*60, tipo, tono}); silbar(seg); }
+const GUION = [[.7, () => volador(500, 290, "grande", 0, 430, 1.9)], ...Array.from({length: 13}, (_, i) => [3.1+i*.11, () => estallar(500+Math.cos(i*2.4)*R(120, 330), 290+Math.sin(i*2.4)*R(80, 220), "mini")]),
+  [4.2, () => volador(230, 260, "normal", "amarillo")], [4.6, () => volador(760, 230, "normal", "azul")], [5.0, () => volador(500, 170, "normal", "rojo")],
+  [5.9, () => volador(330, 180, "normal", "verde")], [6.2, () => volador(690, 320, "normal", "lila")], [6.7, () => volador(500, 220, "sauce", "oro", 520, 1.6)],
+  [12.6, () => volador(110, 330, "normal", "amarillo")], [13.4, () => volador(900, 340, "normal", "azul")], [14.3, () => volador(120, 200, "normal", "rojo")], [15.2, () => volador(890, 180, "normal", "verde")], [16.4, () => volador(100, 380, "normal", "lila")], [16.9, () => volador(905, 330, "normal", "amarillo")], [19.3, () => volador(500, 250, "sauce", "oro")]];
+let nPaso = 0;
+function paso() {
+  const c = chispas.getContext("2d");
+  if (++nPaso % 4 === 0) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "destination-out"; c.globalAlpha = 1; c.fillStyle = "rgba(0,0,0,.34)"; c.fillRect(0, 0, chispas.width, chispas.height); }
+  c.lineCap = "round";
+  c.setTransform(k, 0, 0, k, 0, 0); c.globalCompositeOperation = "lighter";
+  V = V.filter(v => { v.t++; const q = v.t/v.d, e = 1-(1-q)*(1-q), x = v.x0+(v.x-v.x0)*e+Math.sin(v.t*.5)*1.5, y = v.y0+(v.y-v.y0)*e;
+    c.globalAlpha = .9; c.fillStyle = "#ffe9b0"; c.fillRect(x-2, y-3, 4, 6); if (Math.random() < .6) chispa(x, y, R(.8, 2.3), R(.2, 1), "#ffb347", R(12, 26), {s: 1.5});
+    if (q >= 1) { estallar(v.x, v.y, v.tipo, v.tono); return false; } return true; });
+  P = P.filter(p => { p.vx = p.vx*p.r+.002; p.vy = p.vy*p.r+p.g; const x = p.x, y = p.y; p.x += p.vx; p.y += p.vy; p.l--;
+    const q = p.l/p.m; c.globalAlpha = Math.min(1, q*1.6)*(q < .45 && Math.random() < .4 ? .25 : 1); c.strokeStyle = p.c; c.lineWidth = p.s*(.85+q*.35); c.beginPath(); c.moveTo(x, y); c.lineTo(p.x+.1, p.y+.1); c.stroke();
+    return p.l > 0 && p.y < RIO; });
+  destello *= .955;
+}
+
+/* ============ SONIDO (hecho por código, sin archivos) ============ */
+let ac = null, suena = false, ruido;
+function trueno(tipo, x) {
+  if (!suena) return; const mini = tipo === "mini", t = ac.currentTime+(mini ? 0 : .08), n = ac.createBufferSource(), f = ac.createBiquadFilter(), v = ac.createGain(), pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  n.buffer = ruido; f.type = mini ? "highpass" : "lowpass"; f.frequency.setValueAtTime(mini ? 2500 : 900, t); if (!mini) f.frequency.exponentialRampToValueAtTime(70, t+1.2);
+  const d = mini ? .12 : tipo === "normal" ? 1.1 : 1.9; v.gain.setValueAtTime(mini ? .12 : tipo === "normal" ? .5 : .85, t); v.gain.exponentialRampToValueAtTime(.001, t+d);
+  n.connect(f).connect(v); if (pan) { pan.pan.value = lim((x-500)/600, -1, 1); v.connect(pan).connect(ac.destination); } else v.connect(ac.destination); n.start(t, Math.random()); n.stop(t+d);
+}
+function silbar(s) { if (!suena) return; const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime; o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(1700, t+s); v.gain.setValueAtTime(.0001, t); v.gain.linearRampToValueAtTime(.022, t+.2); v.gain.exponentialRampToValueAtTime(.0005, t+s); o.connect(v).connect(ac.destination); o.start(t); o.stop(t+s); }
+$("son").onclick = () => {
+  if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); ruido = ac.createBuffer(1, ac.sampleRate*3, ac.sampleRate); const d = ruido.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2-1; }
+  ac.resume(); suena = !suena; $("son").textContent = suena ? "Quitar sonido" : "Activar sonido"; $("son").setAttribute("aria-pressed", suena);
+};
+
+/* ============ CÓDIGO QUE SE ESCRIBE ============ */
+const html = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+const color = l => l[0] === "#" ? `<span class="c">${html(l)}</span>` : l.split(/("[^"]*"?|\b\d+\.?\d*\b|\b(?:from|import|def|for|in|if|else|while)\b|\b[a-z_]+(?=\())/).map((p, i) => i % 2 ? `<span class="${p[0] === '"' ? "s" : /\d/.test(p[0]) ? "n" : /^(from|import|def|for|in|if|else|while)$/.test(p) ? "k" : "f"}">${html(p)}</span>` : html(p)).join("");
+const LETRAS = CODIGO.join("\n").length; let nPrev = -1;
+function escribir(t) {
+  const n = Math.floor(lim(t/15, 0, 1)*LETRAS), par = t*2 & 1; if (n*2+par === nPrev) return; nPrev = n*2+par;
+  const ls = CODIGO.join("\n").slice(0, n).split("\n"), V = $("ver"), alto = parseFloat(getComputedStyle(V).lineHeight) || 20, caben = Math.max(2, Math.floor((V.clientHeight-10)/alto)), ini = Math.max(0, ls.length-caben);
+  V.innerHTML = ls.slice(ini).map((l, i, a) => `<div><u>${ini+i+1}</u>${color(l)}${i === a.length-1 && par ? "|" : ""}</div>`).join("");
+}
+
+/* ============ CUADRO A CUADRO ============ */
+let t = 0, antes = 0, resto = 0, gi = 0, vida = 0;
+function pintar() {
+  const w = cv.width, h = cv.height, f = Math.min(1, destello);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.drawImage(fondo, 0, 0);
+  if (f > .02) { ctx.setTransform(k, 0, 0, k, 0, 0); const q = ctx.createRadialGradient(500, 300, 0, 500, 300, 800); q.addColorStop(0, `rgba(255,190,110,${.2*f})`); q.addColorStop(1, "rgba(255,150,80,0)"); ctx.fillStyle = q; ctx.fillRect(0, 0, W, H); ctx.setTransform(1, 0, 0, 1, 0, 0); }
+  const cerca = suave(vida/2.4);
+  ctx.globalAlpha = 1; ctx.drawImage(chispas, 0, 0);                       // la pólvora queda detrás de los cerros
+  ctx.drawImage(luces, 0, 0);
+  ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = .28*f; ctx.drawImage(luces, 0, 0);
+  ctx.globalAlpha = .45; ctx.drawImage(chispas, 0, 0);
+  // reflejo en el río, en franjas que se mueven
+  const y0 = RIO*k, al = (ORILLA-8-RIO)*k, N = 24;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y0, w, al); ctx.clip();
+  for (let i = 0; i < N; i++) { const s = i/N, sy = (900-s*860)*k; ctx.globalAlpha = .5*(1-s*.6); ctx.drawImage(chispas, 0, Math.max(0, sy-36*k), w, 36*k, Math.sin(vida*2.2+i*.9)*(3+s*9)*k, y0+s*al, w, al/N+1); }
+  ctx.restore();
+  ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; ctx.drawImage(frente, 0, 0);
+  ctx.fillStyle = "#04050c"; ctx.globalAlpha = .62*(1-cerca); ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "lighter"; ctx.setTransform(k, 0, 0, k, 0, 0); ctx.fillStyle = "#fff4d0";
+  for (const [x, y, a, v] of titilan) { const s = Math.sin(vida*v+a); if (s > .2) { ctx.globalAlpha = s*.8*cerca; ctx.fillRect(x-1.3, y-1.3, 2.6, 2.6); } }
+  ctx.globalCompositeOperation = "source-over"; cola(vida);
+  ctx.globalCompositeOperation = "lighter"; pintarMensaje(t);
+  // resplandor general
+  const b = brillo.getContext("2d"); b.globalCompositeOperation = "copy"; b.drawImage(cv, 0, 0, brillo.width, brillo.height);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = .5; ctx.imageSmoothingQuality = "high"; ctx.drawImage(brillo, 0, 0, w, h);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+}
+function avanzar(dt) {
+  t += dt; vida += dt; resto += dt;
+  while (gi < GUION.length && t >= GUION[gi][0]) GUION[gi++][1]();
+  while (resto >= 1/60) { paso(); resto -= 1/60; }
+  if (t > DURA) { t = 0; gi = 0; }
+}
+const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let suma = 0, cuantos = 0;     // si el equipo va lento, baja sola la resolución
+function cuadro(a) { const real = (a-antes)/1000 || 0, dt = Math.min(.05, real); antes = a;
+  if (real < .3) { suma += real; if (++cuantos === 60) { if (suma/60 > .03 && tope > 520) { tope = Math.round(Math.min(tope, cv.width)*.75); construir(); } suma = cuantos = 0; } }
+  avanzar(dt); escribir(t); pintar(); requestAnimationFrame(cuadro); }
+function reiniciar() { t = 0; vida = 0; gi = 0; P = []; V = []; destello = 0; chispas.getContext("2d").setTransform(1, 0, 0, 1, 0, 0); chispas.width = chispas.width; }
+$("otra").onclick = () => { reiniciar(); };
+cv.addEventListener("click", e => { if (quieto) return; const r = cv.getBoundingClientRect(), x = (e.clientX-r.left)/r.width*W, y = (e.clientY-r.top)/r.height*H; volador(x, Math.min(y, 560), "normal", uno(Object.keys(TONOS)), undefined, .9); });
+let espera; addEventListener("resize", () => { clearTimeout(espera); espera = setTimeout(() => { construir(); nPrev = -1; if (quieto) pintar(); }, 150); });
+construir();
+if (quieto) { t = 16; vida = 16; escribir(t); pintar(); } else requestAnimationFrame(cuadro);
+</script>
+</body>
+</html>
